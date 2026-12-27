@@ -146,3 +146,87 @@ for (const scenario of scenarios) {
     assert.doesNotMatch(result.stdout, /Skipped |test-gitlab-token|test-jira-token/);
   });
 }
+
+test("CLI emits a JSON digest with --format json", { timeout: 15_000 }, async (t) => {
+  const server = createServer((request, response) => {
+    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const body =
+      path === "/api/v4/merge_requests"
+        ? [
+            {
+              iid: 42,
+              title: "Ship cache support",
+              web_url: "https://gitlab.example.test/team/app/-/merge_requests/42",
+              state: "merged",
+              draft: false,
+              has_conflicts: false,
+            },
+          ]
+        : path === "/rest/api/2/search"
+          ? {
+              total: 1,
+              issues: [
+                {
+                  key: "APP-7",
+                  fields: {
+                    summary: "Add retry handling",
+                    status: { name: "In Progress", statusCategory: { key: "indeterminate" } },
+                  },
+                },
+              ],
+            }
+          : null;
+    if (body === null) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(body));
+  });
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}`;
+  const env: NodeJS.ProcessEnv = {
+    NO_COLOR: "1",
+    DOTENV_CONFIG_PATH: devNull,
+    GITLAB_URL: url,
+    GITLAB_TOKEN: "test-gitlab-token",
+    JIRA_URL: url,
+    JIRA_USER: "reader",
+    JIRA_TOKEN: "test-jira-token",
+  };
+  const result = await new Promise<{ code: number; stdout: string; stderr: string }>(
+    (resolve, reject) => {
+      execFile(
+        process.execPath,
+        ["--import", "tsx", "src/index.ts", "--since", "1d", "--format", "json"],
+        { cwd: root, env, timeout: 10_000 },
+        (error, stdout, stderr) => {
+          if (error && (error.killed || typeof error.code !== "number")) {
+            reject(error);
+            return;
+          }
+          resolve({ code: typeof error?.code === "number" ? error.code : 0, stdout, stderr });
+        },
+      );
+    },
+  );
+  assert.equal(result.code, 0, result.stderr);
+  const payload = JSON.parse(result.stdout) as {
+    date: string;
+    items: { ref: string; bucket: string }[];
+  };
+  assert.match(payload.date, /^\d{4}-\d{2}-\d{2}$/);
+  const bucketByRef = new Map(payload.items.map((item) => [item.ref, item.bucket]));
+  assert.equal(bucketByRef.get("!42"), "shipped");
+  assert.equal(bucketByRef.get("APP-7"), "in-progress");
+  assert.doesNotMatch(result.stdout, /test-gitlab-token|test-jira-token/);
+});

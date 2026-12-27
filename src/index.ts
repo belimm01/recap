@@ -6,7 +6,7 @@ import { loadConfig } from "./config.js";
 import { resolveSince } from "./digest.js";
 import { fetchGitLab } from "./providers/gitlab.js";
 import { fetchJira } from "./providers/jira.js";
-import { renderMarkdown, renderTerminal } from "./render.js";
+import { renderJson, renderMarkdown, renderTerminal } from "./render.js";
 import type { WorkItem } from "./types.js";
 
 const { version } = JSON.parse(
@@ -25,7 +25,7 @@ program
   )
   .addOption(
     new Option("-f, --format <format>", "output format")
-      .choices(["terminal", "md"])
+      .choices(["terminal", "md", "json"])
       .default("terminal"),
   )
   .action(main);
@@ -35,7 +35,10 @@ program.parseAsync().catch((error: unknown) => {
   process.exit(1);
 });
 
-async function main(options: { since?: string; format: "terminal" | "md" }): Promise<void> {
+async function main(options: {
+  since?: string;
+  format: "terminal" | "md" | "json";
+}): Promise<void> {
   const config = loadConfig();
   if (!config.gitlab && !config.jira) {
     console.error(
@@ -59,8 +62,13 @@ async function main(options: { since?: string; format: "terminal" | "md" }): Pro
   }
 
   const items = results.filter((result): result is WorkItem[] => result !== null).flat();
-  const output = options.format === "md" ? renderMarkdown(items, now) : renderTerminal(items, now);
-  console.log(output);
+  console.log(render(options.format, items, now));
+}
+
+function render(format: "terminal" | "md" | "json", items: WorkItem[], now: Date): string {
+  if (format === "md") return renderMarkdown(items, now);
+  if (format === "json") return renderJson(items, now);
+  return renderTerminal(items, now);
 }
 
 async function guard(name: string, job: Promise<WorkItem[]>): Promise<WorkItem[] | null> {
