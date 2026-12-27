@@ -37,6 +37,17 @@ export function renderTerminal(items: WorkItem[], now = new Date()): string {
   return lines.join("\n");
 }
 
+export function renderJson(items: WorkItem[], now = new Date()): string {
+  const ordered = groupByBucket(items).flatMap(([, group]) => group);
+  return JSON.stringify({ date: localDate(now), items: ordered }, null, 2);
+}
+
+function localDate(now: Date): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 function suffix(item: WorkItem): string {
   return item.notes.length ? `  (${item.notes.join(", ")})` : "";
 }

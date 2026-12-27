@@ -61,7 +61,13 @@ Your `.env` is git-ignored — tokens never leave your machine.
 recap                 # last working day, printed to the terminal
 recap --since 3d      # look back three days (also accepts e.g. 12h, 1w)
 recap --format md     # Markdown, ready to paste into a standup channel
+recap --format json   # structured output for scripts and further processing
 ```
+
+The `json` format prints a `{ "date", "items" }` payload — `date` is the
+digest day (`YYYY-MM-DD`) and `items` carries each work item (`source`, `ref`,
+`title`, `url`, `bucket`, `notes`) in bucket order, so you can pipe the digest
+into other tools or archive it without reparsing the terminal output.
 
 During development you can skip the build step with `npm run dev -- --since 2d`.
 
