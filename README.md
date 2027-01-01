@@ -62,6 +62,7 @@ recap                 # last working day, printed to the terminal
 recap --since 3d      # look back three days (also accepts e.g. 12h, 1w)
 recap --format md     # Markdown, ready to paste into a standup channel
 recap --format json   # structured output for scripts and further processing
+recap --replay digest.json   # re-render a saved JSON digest, no tokens needed
 ```
 
 The `json` format prints a `{ "date", "items" }` payload — `date` is the
@@ -70,6 +71,23 @@ digest day (`YYYY-MM-DD`) and `items` carries each work item (`source`, `ref`,
 into other tools or archive it without reparsing the terminal output.
 
 During development you can skip the build step with `npm run dev -- --since 2d`.
+
+## Evaluate offline
+
+`--format json` and `--replay` share the same `{ "date", "items" }` shape, so
+you can capture a digest once and re-render it later — in any format, on any
+machine, with no tokens and no network:
+
+```bash
+recap --format json > digest.json       # capture a digest
+recap --replay digest.json --format md  # re-render it deterministically
+```
+
+`--replay` reads the saved `date` and `items` straight from the file and never
+contacts GitLab or Jira, so the same input always produces the same output. A
+sample payload lives in [`examples/standup.json`](examples/standup.json) —
+`recap --replay examples/standup.json` prints the digest shown above without any
+configuration.
 
 ## How it decides
 
