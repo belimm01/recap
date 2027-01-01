@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { devNull } from "node:os";
 import { test } from "node:test";
@@ -229,4 +230,42 @@ test("CLI emits a JSON digest with --format json", { timeout: 15_000 }, async (t
   assert.equal(bucketByRef.get("!42"), "shipped");
   assert.equal(bucketByRef.get("APP-7"), "in-progress");
   assert.doesNotMatch(result.stdout, /test-gitlab-token|test-jira-token/);
+});
+
+test("CLI replays a saved digest without contacting any provider", {
+  timeout: 15_000,
+}, async () => {
+  const run = (args: string[]) =>
+    new Promise<{ code: number; stdout: string; stderr: string }>((resolve, reject) => {
+      execFile(
+        process.execPath,
+        ["--import", "tsx", "src/index.ts", ...args],
+        { cwd: root, env: { NO_COLOR: "1", DOTENV_CONFIG_PATH: devNull }, timeout: 10_000 },
+        (error, stdout, stderr) => {
+          if (error && (error.killed || typeof error.code !== "number")) {
+            reject(error);
+            return;
+          }
+          resolve({ code: typeof error?.code === "number" ? error.code : 0, stdout, stderr });
+        },
+      );
+    });
+
+  const fixture = JSON.parse(
+    readFileSync(new URL("../examples/standup.json", import.meta.url), "utf8"),
+  ) as unknown;
+
+  const json = await run(["--replay", "examples/standup.json", "--format", "json"]);
+  assert.equal(json.code, 0, json.stderr);
+  assert.equal(json.stderr, "");
+  assert.deepEqual(JSON.parse(json.stdout), fixture);
+
+  const md = await run(["--replay", "examples/standup.json", "--format", "md"]);
+  assert.equal(md.code, 0, md.stderr);
+  assert.match(md.stdout, /^# Standup — .+\n/);
+  assert.match(md.stdout, /## Shipped/);
+  assert.match(
+    md.stdout,
+    /\[!42\]\(https:\/\/gitlab\.example\.com\/team\/pricing\/-\/merge_requests\/42\) Cache pricing lookups/,
+  );
 });

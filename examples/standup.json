@@ -1,0 +1,45 @@
+{
+  "date": "2026-08-31",
+  "items": [
+    {
+      "source": "gitlab",
+      "ref": "!42",
+      "title": "Cache pricing lookups",
+      "url": "https://gitlab.example.com/team/pricing/-/merge_requests/42",
+      "bucket": "shipped",
+      "notes": []
+    },
+    {
+      "source": "jira",
+      "ref": "ABC-118",
+      "title": "Fix rounding on invoices",
+      "url": "https://jira.example.com/browse/ABC-118",
+      "bucket": "shipped",
+      "notes": ["Done"]
+    },
+    {
+      "source": "gitlab",
+      "ref": "!47",
+      "title": "Add retry to the importer",
+      "url": "https://gitlab.example.com/team/importer/-/merge_requests/47",
+      "bucket": "in-progress",
+      "notes": ["draft"]
+    },
+    {
+      "source": "jira",
+      "ref": "ABC-131",
+      "title": "Split the settlement job",
+      "url": "https://jira.example.com/browse/ABC-131",
+      "bucket": "in-progress",
+      "notes": ["In Review"]
+    },
+    {
+      "source": "jira",
+      "ref": "ABC-140",
+      "title": "Backfill legacy accounts",
+      "url": "https://jira.example.com/browse/ABC-140",
+      "bucket": "up-next",
+      "notes": ["To Do"]
+    }
+  ]
+}

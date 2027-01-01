@@ -7,6 +7,7 @@ import { resolveSince } from "./digest.js";
 import { fetchGitLab } from "./providers/gitlab.js";
 import { fetchJira } from "./providers/jira.js";
 import { renderJson, renderMarkdown, renderTerminal } from "./render.js";
+import { loadReplay } from "./replay.js";
 import type { WorkItem } from "./types.js";
 
 const { version } = JSON.parse(
@@ -23,6 +24,10 @@ program
     "-s, --since <window>",
     "how far back to look, e.g. 1d, 3d, 12h (default: last working day)",
   )
+  .option(
+    "-r, --replay <path>",
+    "re-render a saved JSON digest (from --format json) instead of calling providers",
+  )
   .addOption(
     new Option("-f, --format <format>", "output format")
       .choices(["terminal", "md", "json"])
@@ -37,8 +42,15 @@ program.parseAsync().catch((error: unknown) => {
 
 async function main(options: {
   since?: string;
+  replay?: string;
   format: "terminal" | "md" | "json";
 }): Promise<void> {
+  if (options.replay) {
+    const replay = loadReplay(options.replay);
+    console.log(render(options.format, replay.items, replay.date));
+    return;
+  }
+
   const config = loadConfig();
   if (!config.gitlab && !config.jira) {
     console.error(
